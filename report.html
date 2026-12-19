@@ -1,0 +1,22 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SysPet report</title><link rel="stylesheet" href="style.css"></head><body><main>
+<h1>SysPet report: last hour</h1><a href="index.html">back to the pet</a>
+<div class="box"><b>CPU % over the hour</b><svg id="chart" viewBox="0 0 600 160" preserveAspectRatio="none"></svg></div>
+<div class="box"><table id="tbl"></table></div>
+<div class="box"><b>Alerts in the last hour</b><ul id="al"></ul></div>
+</main><script>
+const get=async u=>(await fetch(u+"?t="+Date.now())).text();
+(async()=>{
+ const since=Date.now()/1000-3600;
+ const rows=(await get("data/history.csv")).trim().split("\n").slice(1).map(l=>l.split(",").map(Number)).filter(f=>f[0]>=since);
+ if(!rows.length){document.getElementById("tbl").innerHTML="<tr><td>No data yet</td></tr>";return}
+ const names=["CPU %","Memory %","Disk free %","Load","Temp °C","Zombies"];
+ let h="<tr><th>Metric</th><th>Average</th><th>Max</th><th>Min</th></tr>";
+ names.forEach((n,i)=>{const v=rows.map(r=>r[i+1]);h+=`<tr><td>${n}</td><td>${(v.reduce((a,b)=>a+b,0)/v.length).toFixed(1)}</td><td>${Math.max(...v)}</td><td>${Math.min(...v)}</td></tr>`});
+ document.getElementById("tbl").innerHTML=h+`<tr><td>Samples</td><td colspan=3>${rows.length}</td></tr>`;
+ const pts=rows.map((r,i)=>`${(i/Math.max(rows.length-1,1))*600},${160-r[1]*1.6}`).join(" ");
+ document.getElementById("chart").innerHTML=`<polyline fill="none" stroke="#0a7a62" stroke-width="2" points="${pts}"/>`;
+ document.getElementById("al").innerHTML=(await get("data/alerts.log")).trim().split("\n").filter(Boolean).map(l=>l.split("|")).filter(a=>+a[0]>=since)
+   .map(a=>`<li class="${a[1]}">${new Date(a[0]*1000).toLocaleTimeString()} [${a[1]}] ${a.slice(2).join("|")}</li>`).join("")||"<li>none</li>";
+})();
+</script></body></html>
