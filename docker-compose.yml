@@ -1,0 +1,45 @@
+services:
+  collector:                       # senses
+    build: ./collector
+    pid: host                      # see host processes (zombie count)
+    environment: [INTERVAL=5, CPU_T=70, LOAD_T=2, DISK_T=10, TEMP_T=80, ZOMBIE_T=3]
+    volumes: [data:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+  brain:
+    build: ./brain
+    environment: [INTERVAL=5, CPU_T=70, DISK_T=10]
+    volumes: [data:/data]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    depends_on: [collector]
+  guard:
+    build: ./guard
+    pid: host
+    network_mode: host             # needed to see the host's listening ports
+    volumes:
+      - data:/data
+      - /etc/passwd:/host/etc/passwd:ro
+      - /etc/hosts:/host/etc/hosts:ro
+      # - /var/log/auth.log:/host/auth.log:ro   # enable if the file exists on your machine
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+  web:
+    build: ./web
+    ports: ["8080:8080"]
+    volumes: ["data:/usr/share/nginx/html/data:ro"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    restart: unless-stopped
+volumes:
+  data:
